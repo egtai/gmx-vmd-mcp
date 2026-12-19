@@ -16,6 +16,14 @@ class AnalysisError(Exception):
     """分析过程中的错误"""
     pass
 
+def _analysis_group(selection: str) -> str:
+    """GROMACS reads one whitespace-delimited group name or index per prompt."""
+    group = selection.strip()
+    if not group or any(char.isspace() for char in group) or "\x00" in group:
+        raise AnalysisError("selection 必须是单个非空的 GROMACS 索引组名称或编号")
+    return group
+
+
 async def analyze_trajectory(ctx: Context, params: AnalysisParams) -> AnalysisResult:
     """分析分子动力学轨迹"""
     analysis_funcs = {
@@ -89,15 +97,13 @@ async def analyze_rmsd(ctx: Context, params: AnalysisParams) -> AnalysisResult:
         if params.dt != 1:
             rmsd_cmd_args.extend(["-dt", str(params.dt)])
         
-        # 提供索引组选择作为输入数据
-        # 对于蛋白质RMSD，通常选择"Protein"组进行叠合和计算
-        # 假设这是索引文件中的第1组 (在GROMACS索引中，索引从0开始)
-        # 第一个1表示用于叠合的组，第二个1表示用于RMSD计算的组
-        input_data = "1\n1\n"
-        
+        # 使用指定的组进行叠合和 RMSD 计算。
+        group = _analysis_group(params.selection)
+        input_data = f"{group}\n{group}\n"
+
         logger.info(f"执行RMSD计算命令: gmx rms {' '.join(rmsd_cmd_args)}")
-        logger.info(f"为RMSD计算提供索引组选择: {input_data.strip().replace('\\n', ' ')}")
-        
+        logger.info(f"为RMSD计算提供索引组选择: {group}")
+
         rmsd_result = await run_gromacs_command(ctx, "rms", rmsd_cmd_args, input_data)
         
         logger.info(f"RMSD命令执行结果: success={rmsd_result.success}")
@@ -231,10 +237,8 @@ async def analyze_rmsf(ctx: Context, params: AnalysisParams) -> AnalysisResult:
         if params.dt != 1:
             rmsf_cmd_args.extend(["-dt", str(params.dt)])
             
-        # 提供索引组选择作为输入数据
-        # 对于蛋白质RMSF，通常选择"Protein"或"C-alpha"组进行计算
-        input_data = "1\n"  # 选择第1组(Protein)
-        
+        input_data = _analysis_group(params.selection) + "\n"
+
         logger.info(f"执行RMSF计算命令: gmx rmsf {' '.join(rmsf_cmd_args)}")
         logger.info(f"为RMSF计算提供索引组选择: {input_data.strip()}")
         
