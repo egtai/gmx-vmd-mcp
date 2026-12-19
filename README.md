@@ -113,6 +113,10 @@ response = requests.get(
 )
 ```
 
+For RMSD and RMSF, set `selection` to a single GROMACS index group name
+or number (for example, `"Backbone"` or `"0"`). The default is `"protein"`.
+RMSD uses the same group for both alignment and measurement.
+
 ### Visualizing structures:
 
 ```python
